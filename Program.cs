@@ -361,7 +361,7 @@ using (SolidBrush bw = new SolidBrush(Color.White)) using (SolidBrush bg = new S
                         UpdateAllDashboardUI(resA, resB, diagMsg, dBad, uBad, bufBad, shpBad, bbGrade, maxDelta);
                         AddLogAndCsv(nowStr, !isSentinel ? "單次雙引擎診斷" : (firstRun ? "哨兵啟動基準" : (isAbn ? "【偵測異常蒐證】" : "例行雙引擎體檢")), resA.Item1, resA.Item2, resB.Item2, resA.Item3, Math.Max(resA.Item5, resA.Item6), resB.Item1, resB.Item4, diagMsg, isAbn);
                         wasAbnormal = isAbn; firstRun = false;
-                        if (!isSentinel) { UpdateBanner("  ✅ NetPulse Dual v2.0 雙引擎深度診斷完成！請檢視下方報告或匯出 CSV。", Color.FromArgb(28, 75, 58), Color.FromArgb(140, 250, 185)); break; }
+                        if (!isSentinel) { UpdateBanner("  ✅ NetPulse Dual v2.1 雙引擎深度診斷完成！請檢視下方報告或匯出 CSV。", Color.FromArgb(28, 75, 58), Color.FromArgb(140, 250, 185)); break; }
                     } else {
                         int remainCool = Math.Max(0, 240 - (int)(DateTime.Now - lastFullTestTime).TotalSeconds);
                         UpdateBanner(string.Format("  🛡️ 哨兵背景站崗中 ({0}) | 骨幹延遲 {1}ms | 網頁反應 {2}ms | 零頻寬干擾{3}", DateTime.Now.ToString("HH:mm:ss"), quickPing, quickWeb, remainCool > 0 ? " | 防封鎖冷卻 " + remainCool + "s" : ""), Color.FromArgb(26, 65, 54), Color.FromArgb(145, 245, 185));
@@ -434,9 +434,9 @@ else if (type == "upload" && obj.ContainsKey("upload")) {
 
 long webMs = (await MeasureHttpHeadMsAsync("https://www.google.com") + await MeasureHttpHeadMsAsync("https://1.1.1.1")) / 2;
 
-// 實測日本東京 (Tokyo) 與美國西岸 (US West) 海外海纜骨幹延遲
-long jpMs = Math.Min(GetTcpPing("103.21.244.0", 443), GetTcpPing("172.67.0.1", 443));
-long usMs = Math.Min(GetTcpPing("104.16.132.229", 443), GetTcpPing("8.8.4.4", 53));
+// 實測日本東京 (Tokyo) 與美國西岸 (US West) 公開骨幹資料中心真實延遲
+long jpMs = Math.Min(GetTcpPing("139.162.65.37", 443), GetTcpPing("210.130.137.80", 443));
+long usMs = Math.Min(GetTcpPing("50.116.14.9", 443), GetTcpPing("104.237.131.61", 443));
 
 double lsDownMbps = 0;
 
@@ -465,8 +465,17 @@ double lsDownMbps = 0;
         }
 
         long GetTcpPing(string host, int port) {
-            try { var sw = Stopwatch.StartNew(); using (var c = new TcpClient()) { var ar = c.BeginConnect(host, port, null, null); if (ar.AsyncWaitHandle.WaitOne(1500)) { c.EndConnect(ar); sw.Stop(); return sw.ElapsedMilliseconds; } } } catch { } return 999;
+    try {
+        var ips = Dns.GetHostAddresses(host);
+        if (ips == null || ips.Length == 0) return 999;
+        var sw = Stopwatch.StartNew();
+        using (var c = new TcpClient()) {
+            var ar = c.BeginConnect(ips[0], port, null, null);
+            if (ar.AsyncWaitHandle.WaitOne(2500)) { c.EndConnect(ar); sw.Stop(); return sw.ElapsedMilliseconds; }
         }
+    } catch { }
+    return 999;
+}
         async Task<long> MeasureHttpHeadMsAsync(string url) {
             try { ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12; var sw = Stopwatch.StartNew(); using (HttpClient hc = new HttpClient { Timeout = TimeSpan.FromSeconds(3) }) { var req = new HttpRequestMessage(HttpMethod.Head, url); var res = await hc.SendAsync(req); sw.Stop(); return sw.ElapsedMilliseconds; } } catch { return 999; }
         }
@@ -489,7 +498,7 @@ double lsDownMbps = 0;
 
              // 海外海纜路由進度條
              long jpMs = rB.Item5, usMs = rB.Item6;
-             bool cableRouteBad = (jpMs > 90 && jpMs < 999) || (usMs > 185 && usMs < 999);
+             bool cableRouteBad = (jpMs > 90 && jpMs < 999) || (usMs > 210 && usMs < 999);
              cablePctVal = (jpMs >= 999 && usMs >= 999) ? 0 : (cableRouteBad ? 45 : 95);
              lblCableMs.Text = string.Format("JP {0}ms / US {1}ms", jpMs, usMs);
              lblCableTag.Text = (jpMs >= 999) ? "海外連線異常" : (cableRouteBad ? "⚠️ 疑似海纜繞路" : "骨幹直連正常");
